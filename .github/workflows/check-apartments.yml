@@ -1,0 +1,56 @@
+name: Check Apartments
+
+# ============================================================
+# HOW TO DISABLE THIS WORKFLOW:
+# Option 1: GitHub UI → Actions → Check Apartments → ... → Disable workflow
+# Option 2: Comment out the cron line below and push
+# ============================================================
+
+on:
+  schedule:
+    # Run daily at 9 AM EST (14:00 UTC)
+    # To disable scheduled runs, comment out the next line:
+    - cron: '0 14 * * *'
+  workflow_dispatch: # Manual trigger (always available)
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
+      - name: Download previous seen units
+        uses: actions/download-artifact@v4
+        with:
+          name: seen-units
+          path: data
+        continue-on-error: true # First run won't have artifact
+
+      - name: Run apartment check
+        run: npm run check
+        env:
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}
+
+      - name: Upload seen units for persistence
+        uses: actions/upload-artifact@v4
+        with:
+          name: seen-units
+          path: data/seen-units.json
+          retention-days: 90
+        if: always()
